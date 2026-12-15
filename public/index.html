@@ -2302,7 +2302,7 @@ const excelWarning    = document.getElementById('excelWarning');
 const excelStatus     = document.getElementById('excelStatus');
 const excelLoading    = document.getElementById('excelLoading');
 
-let excelWorkbook = null, origFileName = '';
+let excelWorkbook = null, origFileName = '', dqcProcessToken = 0;
 
 excelDropZone.addEventListener('dragover', e => { e.preventDefault(); excelDropZone.classList.add('drag-over'); });
 excelDropZone.addEventListener('dragleave', () => excelDropZone.classList.remove('drag-over'));
@@ -2314,16 +2314,109 @@ excelFileInput.addEventListener('change', e => { if (e.target.files[0]) loadExce
 
 function isCatCol(h) { return h && h.toLowerCase().startsWith('category'); }
 
+function decodeXmlEntities(str) {
+  return String(str || '')
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+function encodeXmlEntities(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+// Repairs .xlsx files whose xl/workbook.xml has duplicate or >31-char colliding sheet names
+async function sanitizeWorkbookSheetNames(arrayBuffer) {
+  const zip = await JSZip.loadAsync(arrayBuffer);
+  const wbFile = zip.file('xl/workbook.xml');
+  if (!wbFile) return { buffer: arrayBuffer, renamed: [] };
+
+  let xml = await wbFile.async('string');
+  const used = new Set();
+  const renamed = [];
+
+  xml = xml.replace(/<sheet\b([^>]*?)>/gi, (fullTag, attrs) => {
+    const nameMatch = attrs.match(/\bname=(["'])([\s\S]*?)\1/i);
+    if (!nameMatch) return fullTag;
+
+    const quote = nameMatch[1];
+    const origDecoded = decodeXmlEntities(nameMatch[2]);
+
+    // ExcelJS rules: no * ? : \ / [ ], no leading/trailing ', max 31 chars, unique case-insensitively
+    let clean = origDecoded
+      .replace(/[*?:\\/\[\]]/g, '_')
+      .replace(/^'+|'+$/g, '')
+      .trim();
+    if (!clean) clean = 'Sheet';
+
+    let candidate = clean.length > 31 ? clean.substring(0, 31) : clean;
+    candidate = candidate.replace(/^'+|'+$/g, '').trim() || 'Sheet';
+
+    if (used.has(candidate.toLowerCase())) {
+      let n = 2;
+      while (true) {
+        const suffix = ` (${n})`;
+        const baseMax = Math.max(1, 31 - suffix.length);
+        let base = clean.substring(0, baseMax).replace(/^'+|'+$/g, '').trimEnd() || 'Sheet';
+        const nextCand = base + suffix;
+        if (!used.has(nextCand.toLowerCase())) {
+          candidate = nextCand;
+          break;
+        }
+        n++;
+      }
+      renamed.push({ from: origDecoded, to: candidate });
+    } else if (candidate !== origDecoded) {
+      renamed.push({ from: origDecoded, to: candidate });
+    }
+
+    used.add(candidate.toLowerCase());
+    const newAttr = `name=${quote}${encodeXmlEntities(candidate)}${quote}`;
+    const updatedAttrs = attrs.replace(/\bname=(["'])([\s\S]*?)\1/i, newAttr);
+    return `<sheet${updatedAttrs}>`;
+  });
+
+  zip.file('xl/workbook.xml', xml);
+  const patchedBuffer = await zip.generateAsync({ type: 'arraybuffer' });
+  return { buffer: patchedBuffer, renamed };
+}
+
 async function loadExcel(file) {
   if (!file.name.match(/\.xlsx$/i)) { showToast('Only .xlsx files are supported', 'error'); return; }
+  dqcProcessToken++; // cancel any in-flight processing
+  processSheetsBtn.disabled = false;
   origFileName = file.name.replace(/\.xlsx$/i, '');
+  excelWarning.textContent = '';
   excelStatus.textContent = 'Loading...';
   excelLoading.style.display = 'block';
   const reader = new FileReader();
   reader.onload = async evt => {
     try {
+      let buf = evt.target.result;
+      let autoRenamed = [];
       excelWorkbook = new ExcelJS.Workbook();
-      await excelWorkbook.xlsx.load(evt.target.result);
+      try {
+        await excelWorkbook.xlsx.load(buf);
+      } catch (loadErr) {
+        const msg = (loadErr && loadErr.message) ? loadErr.message : '';
+        if (/worksheet name|already exists|31 characters|invalid characters|quotation mark/i.test(msg)) {
+          const patched = await sanitizeWorkbookSheetNames(buf);
+          autoRenamed = patched.renamed;
+          excelWorkbook = new ExcelJS.Workbook();
+          await excelWorkbook.xlsx.load(patched.buffer);
+        } else {
+          throw loadErr;
+        }
+      }
       const names = excelWorkbook.worksheets.map(ws=>ws.name);
       sheetListEl.innerHTML = '';
       names.forEach(name => {
@@ -2334,11 +2427,19 @@ async function loadExcel(file) {
       });
       sheetSelectorEl.style.display = 'block';
       excelStatus.textContent = `✅ ${names.length} sheet(s) loaded. Select sheets and click Process.`;
+      if (autoRenamed.length) {
+        excelWarning.textContent = `⚠ Auto-renamed ${autoRenamed.length} duplicate/long sheet name(s) (31-char Excel limit): ` +
+          autoRenamed.slice(0, 4).map(r => `"${r.from}" → "${r.to}"`).join(', ') +
+          (autoRenamed.length > 4 ? ` (+${autoRenamed.length - 4} more)` : '');
+      }
       excelLoading.style.display = 'none';
+      excelFileInput.value = '';
       showToast(`${names.length} sheet(s) loaded`, 'success');
     } catch(err) {
+      excelWorkbook = null;
       excelStatus.textContent = 'Error: ' + err.message;
       excelLoading.style.display = 'none';
+      excelFileInput.value = '';
       showToast('File load error: ' + err.message, 'error');
     }
   };
@@ -2346,9 +2447,17 @@ async function loadExcel(file) {
 }
 
 clearExcelBtn.addEventListener('click', () => {
+  dqcProcessToken++; // cancel any active processing run cleanly
+  processSheetsBtn.disabled = false;
   excelFileInput.value = ''; excelWorkbook = null; origFileName = '';
   sheetSelectorEl.style.display = 'none'; sheetListEl.innerHTML = '';
   excelStatus.textContent = ''; excelWarning.textContent = ''; excelLoading.style.display = 'none';
+  const pb = document.getElementById('excelProgressBar');
+  const pt = document.getElementById('excelProgressText');
+  const pl = document.getElementById('excelProgressLabel');
+  if (pb) pb.style.width = '0%';
+  if (pt) pt.textContent = '0%';
+  if (pl) pl.textContent = '';
 });
 
 processSheetsBtn.addEventListener('click', async () => {
@@ -2356,12 +2465,16 @@ processSheetsBtn.addEventListener('click', async () => {
   const selected = Array.from(document.querySelectorAll('.sheet-checkbox:checked')).map(c=>c.value);
   if (!selected.length) { showToast('Select at least one sheet', 'error'); return; }
 
+  const myToken = ++dqcProcessToken;
+  const isAborted = () => dqcProcessToken !== myToken || !excelWorkbook;
+
   excelLoading.style.display = 'block'; excelStatus.textContent = '';
   // Progress bar helpers (defined before try so they're available for initial setProgress call)
   const progBar   = document.getElementById('excelProgressBar');
   const progText  = document.getElementById('excelProgressText');
   const progLabel = document.getElementById('excelProgressLabel');
   function setProgress(pct, label) {
+    if (isAborted()) return;
     const p = Math.min(100, Math.max(0, Math.round(pct)));
     progBar.style.width = p + '%';
     progText.textContent = p + '%';
@@ -2784,6 +2897,7 @@ processSheetsBtn.addEventListener('click', async () => {
 
       const CHUNK_SIZE = 8; // small chunks so heavy catalogs don't stack up
       for (let i = 0; i < uniqueUrls.length; i += CHUNK_SIZE) {
+        if (isAborted()) return;
         const chunk = uniqueUrls.slice(i, i + CHUNK_SIZE);
         try {
           const resp = await fetch('/api/check-links-batch', {
@@ -2792,6 +2906,7 @@ processSheetsBtn.addEventListener('click', async () => {
             body: JSON.stringify({ urls: chunk }),
             signal: AbortSignal.timeout(60000)
           });
+          if (isAborted()) return;
           const data = await resp.json();
           if (data && data.results) {
             for (const [u, res] of Object.entries(data.results)) {
@@ -2800,8 +2915,10 @@ processSheetsBtn.addEventListener('click', async () => {
             }
           }
         } catch (fetchErr) {
+          if (isAborted()) return;
           // Fallback to checking individually via /api/check-link
           await Promise.all(chunk.map(async u => {
+            if (isAborted()) return;
             try {
               const r = await fetch('/api/check-link?url=' + encodeURIComponent(u), { signal: AbortSignal.timeout(30000) });
               const d = await r.json();
@@ -2815,12 +2932,15 @@ processSheetsBtn.addEventListener('click', async () => {
           }));
         }
 
+        if (isAborted()) return;
         const checkedCount = Math.min(i + CHUNK_SIZE, uniqueUrls.length);
         const checkPct = 10 + Math.round((checkedCount / uniqueUrls.length) * 35); // 10% -> 45%
         setProgress(checkPct, `Checked ${checkedCount} of ${uniqueUrls.length} links...`);
         await yieldUI();
       }
     }
+
+    if (isAborted()) return;
 
     // ── Phase 2: Row-by-Row Checks and Formatting ───────────────────────────
     let totalRows = 0;
@@ -2829,11 +2949,25 @@ processSheetsBtn.addEventListener('click', async () => {
       if (ws) totalRows += Math.max(0, ws.rowCount - 1);
     }
     let processedRows = 0;
+    const usedNewSheetNames = new Set();
 
     for (let si = 0; si < selected.length; si++) {
+      if (isAborted()) return;
       const sn = selected[si];
       const orig = excelWorkbook.getWorksheet(sn); if (!orig) continue;
-      const ns   = newWb.addWorksheet(sn);
+
+      let outSheetName = String(sn || 'Sheet').replace(/[*?:\\/\[\]]/g, '_').replace(/^'+|'+$/g, '').trim().substring(0, 31) || 'Sheet';
+      if (usedNewSheetNames.has(outSheetName.toLowerCase())) {
+        let n = 2;
+        while (true) {
+          const suffix = ` (${n})`;
+          const cand = outSheetName.substring(0, Math.max(1, 31 - suffix.length)).trimEnd() + suffix;
+          if (!usedNewSheetNames.has(cand.toLowerCase())) { outSheetName = cand; break; }
+          n++;
+        }
+      }
+      usedNewSheetNames.add(outSheetName.toLowerCase());
+      const ns = newWb.addWorksheet(outSheetName);
 
       // Copy all rows/cells preserving values
       orig.eachRow({ includeEmpty: true }, (row, rn) => {
@@ -2880,11 +3014,13 @@ processSheetsBtn.addEventListener('click', async () => {
       const colIssueMap = {}; // colName -> Map(issueText -> Set of row numbers)
 
       for (let r = 2; r <= ns.rowCount; r++) {
+        if (isAborted()) return;
         processedRows++;
         if (processedRows % 50 === 0 || r === ns.rowCount) {
           const rowPct = totalRows > 0 ? 45 + Math.round((processedRows / totalRows) * 50) : 95; // 45% -> 95%
           setProgress(rowPct, `Checking sheet "${sn}" — row ${r - 1} of ${ns.rowCount - 1}...`);
           await yieldUI();
+          if (isAborted()) return;
         }
         const row = ns.getRow(r);
 
@@ -2988,10 +3124,13 @@ processSheetsBtn.addEventListener('click', async () => {
       }
     }
 
+    if (isAborted()) return;
     setProgress(100, 'Generating file...');
     await yieldUI();
+    if (isAborted()) return;
 
     const buf = await newWb.xlsx.writeBuffer();
+    if (isAborted()) return;
     const a   = document.createElement('a');
     const dt  = new Date().toISOString().slice(0,10);
     a.download = `${origFileName||'checked'}-DataQualityCheck-${dt}.xlsx`;
@@ -3004,6 +3143,7 @@ processSheetsBtn.addEventListener('click', async () => {
     const bad = selected.filter(n=>n.includes('&'));
     excelWarning.textContent = bad.length ? `⚠ Sheet names contain '&': ${bad.join(', ')}` : '';
   } catch(err) {
+    if (dqcProcessToken !== myToken) return;
     excelStatus.textContent = 'Error: ' + err.message;
     excelLoading.style.display = 'none'; processSheetsBtn.disabled = false;
     showToast('Processing error: ' + err.message, 'error');
