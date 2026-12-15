@@ -1036,7 +1036,7 @@
           <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#a855f7;vertical-align:middle;margin-right:4px;"></span>Empty required field / Primary Product Type missing</span>
           <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#ff8c00;vertical-align:middle;margin-right:4px;"></span>Long Desc missing trailing period (.)</span>
           <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#008080;vertical-align:middle;margin-right:4px;"></span>Manufacturer Name inconsistency</span>
-          <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#ff69b4;vertical-align:middle;margin-right:4px;"></span>in./lbs. in numeric-only column</span>
+          <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#ff69b4;vertical-align:middle;margin-right:4px;"></span>Unit format (in./oz./lbs. dot, Oz/PSI/GPM case)</span>
           <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#98fb98;border:1px solid #aaa;vertical-align:middle;margin-right:4px;"></span>Minor words (With/For/And...) / Desc starts with number</span>
           <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#dc143c;vertical-align:middle;margin-right:4px;"></span>Broken Link</span>
           <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#ff7f50;vertical-align:middle;margin-right:4px;"></span>Spelling mistake</span>
@@ -2725,6 +2725,8 @@ processSheetsBtn.addEventListener('click', async () => {
       const isLongDesc = /long\s*desc/i.test(hdr);
       const isNumericCol = NUMERIC_ONLY_COLS.has(lhdr);
       const isCat = isCatCol(hdr);
+      const isMfgOrBrandCol = /^(manufacturer[\s_]*(name)?|mfg[\s_]*(name)?|brand[\s_]*(name)?)$/i.test(hdr.trim());
+      const isCodeOrIdCol = /item\s*no|itemno|sku|model|part\s*no|upc|barcode/i.test(hdr);
 
       // ── URL / link detection — skip all text-quality checks for URLs ──
       const isUrl = /^https?:\/\//i.test(strVal.trim());
@@ -2743,8 +2745,8 @@ processSheetsBtn.addEventListener('click', async () => {
       // 3. Double space (skip Features & category cols)
       if (!isFeatures && !isCat && strVal.includes('  ')) issues.push('Double space');
 
-      // 4. & symbol (skip Long Description & Features & category)
-      if (!isLongDesc && !isFeatures && !isCat && strVal.includes('&')) issues.push('Contains & symbol');
+      // 4. & symbol (skip Long Description, Features, Category, Manufacturer Name & Brand)
+      if (!isLongDesc && !isFeatures && !isCat && !isMfgOrBrandCol && strVal.includes('&')) issues.push('Contains & symbol');
 
       // 5. Empty required field
       if (isMissing) issues.push('Empty required field');
@@ -2769,10 +2771,46 @@ processSheetsBtn.addEventListener('click', async () => {
         }
       }
 
-      // 9. Global: anywhere outside Long Desc & Features — catch " in." / " lbs." as suffix
-      if (!isLongDesc && !isFeatures && !isNumericCol && strVal.trim()) {
-        if (/\s+in\.\s*$/.test(strVal) || /\s+lbs\.\s*$/.test(strVal)) {
-          issues.push('Contains trailing " in." or " lbs." unit suffix (not allowed here)');
+      // 9. Unit formatting outside Long Desc, Features, Numeric-only, Code/ID, Category, Mfg/Brand:
+      //    - No trailing period "." after units following numbers/decimals/fractions (e.g. 10.3 oz., 0.25 in., 3/8 in., 6-3/8 in., 18 in.)
+      //    - Units oz, psi, gpm must be lowercase (Oz -> oz, PSI -> psi, GPM -> gpm)
+      if (!isLongDesc && !isFeatures && !isNumericCol && !isCodeOrIdCol && !isCat && !isMfgOrBrandCol && strVal.trim()) {
+        const unitProblems = new Set();
+
+        // 9a. Number/fraction + in. / oz. / lbs. (period not allowed on unit)
+        const dotUnitRe = /(?:^|[\s,(x×\-/])(\d+(?:[.,-]\d+)*(?:\/\d+)?(?:\s+|-)?)((?:in|oz|lbs))\.(?![a-zA-Z0-9])/gi;
+        let um;
+        while ((um = dotUnitRe.exec(strVal)) !== null) {
+          const numPart = um[1].trim();
+          const uRaw = um[2];
+          unitProblems.add(`Remove "." in "${numPart} ${uRaw}." (use "${uRaw.toLowerCase()}")`);
+        }
+
+        // 9b. Trailing " lbs." without leading pattern fallback
+        if (/\s+lbs\.\s*$/i.test(strVal) && unitProblems.size === 0) {
+          unitProblems.add('Trailing "lbs." unit suffix not allowed');
+        }
+
+        // 9c. Number/fraction + Oz/OZ -> must be lowercase "oz"
+        const ozCaseRe = /(?:^|[\s,(x×\-/])(\d+(?:[.,-]\d+)*(?:\/\d+)?)(?:\s+|-)(oz)(?![a-zA-Z0-9])/gi;
+        while ((um = ozCaseRe.exec(strVal)) !== null) {
+          if (um[2] !== 'oz') {
+            unitProblems.add(`Unit "${um[1]} ${um[2]}" should use lowercase "oz"`);
+          }
+        }
+
+        // 9d. PSI / GPM casing -> must be lowercase "psi" / "gpm"
+        const psiGpmRe = /(?:^|[^a-zA-Z])(psi|gpm)(?![a-zA-Z])/gi;
+        while ((um = psiGpmRe.exec(strVal)) !== null) {
+          const matched = um[1];
+          const expected = matched.toLowerCase();
+          if (matched !== expected) {
+            unitProblems.add(`Unit "${matched}" should be lowercase "${expected}"`);
+          }
+        }
+
+        if (unitProblems.size > 0) {
+          issues.push('Unit format: ' + Array.from(unitProblems).join('; '));
         }
       }
 
@@ -2812,7 +2850,6 @@ processSheetsBtn.addEventListener('click', async () => {
       }
 
       // 12. Spelling mistakes check (only flags known common English typos — never flags unknown technical terms or brands)
-      const isCodeOrIdCol = /item\s*no|itemno|sku|model|part\s*no|upc|barcode/i.test(hdr);
       if (!isNumericCol && !isCodeOrIdCol && strVal.trim()) {
         const textToCheck = isFeatures ? stripHtml(strVal) : strVal;
         const tokens = textToCheck.split(/\s+/);
@@ -2850,7 +2887,7 @@ processSheetsBtn.addEventListener('click', async () => {
       if (issues.some(i => i.includes('Broken link'))) return BROKEN;
       if (issues.some(i => i.includes('Spelling mistake'))) return CORAL;
       if (issues.some(i => i.includes('UPC must be 12 digits'))) return RED;
-      if (issues.some(i => i.includes('in.') || i.includes('lbs.') || i.includes('Unit suffix'))) return PINK;
+      if (issues.some(i => i.includes('in.') || i.includes('oz.') || i.includes('lbs.') || i.includes('Unit suffix') || i.includes('Unit format:'))) return PINK;
       if (issues.some(i => i.includes('Long Description does not end'))) return ORANGE;
       if (issues.some(i => i.includes('Features not in proper') || i.includes('<b>'))) return RED;
       if (issues.some(i => i.includes('Dot-only') || i.includes('Leading/trailing'))) return RED;
