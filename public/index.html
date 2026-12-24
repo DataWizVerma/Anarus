@@ -5606,9 +5606,20 @@ dlBtn.addEventListener('click',async function(){
       const vBody = document.getElementById('admVisitorsBody');
       if (vBody) {
         const list = d.visitors || [];
-        vBody.innerHTML = list.length ? list.map(v => `
+        const blockedSet = new Set(d.blockedIps || []);
+        vBody.innerHTML = list.length ? list.map(v => {
+          const isBlocked = blockedSet.has(v.ip);
+          const statusBadge = isBlocked
+            ? `<span class="adm-badge-off" style="background:rgba(239,68,68,0.18);color:#fca5a5;">Blocked</span>`
+            : (v.isOnline
+                ? `<span class="adm-badge-on">● Online (${v.liveTabs})</span>`
+                : `<span class="adm-badge-off">Offline</span>`);
+          const actionBtn = isBlocked
+            ? `<button class="adm-btn-sm" style="border-color:rgba(34,197,94,0.45);color:#86efac;background:rgba(34,197,94,0.14);" data-unblockrow="${escA(v.ip)}">Unblock</button>`
+            : `<button class="adm-btn-sm adm-btn-danger" data-blockip="${escA(v.ip)}">Block</button>`;
+          return `
           <tr>
-            <td>${v.isOnline ? `<span class="adm-badge-on">● Online (${v.liveTabs})</span>` : `<span class="adm-badge-off">Offline</span>`}</td>
+            <td>${statusBadge}</td>
             <td style="font-family:monospace;">${escA(v.ip)}</td>
             <td>
               <div style="font-weight:600;">${escA(v.location || 'Unknown')}</div>
@@ -5619,9 +5630,9 @@ dlBtn.addEventListener('click',async function(){
             <td style="font-size:0.7rem;color:#cbd5e1;">${(v.toolsUsed && v.toolsUsed.length) ? escA(v.toolsUsed.join(', ')) : '—'}</td>
             <td style="font-size:0.7rem;"><div>${fmtTime(v.lastSeen)}</div><div style="color:#64748b;">1st: ${fmtTime(v.firstSeen)}</div></td>
             <td style="text-align:center;">${v.visitCount || 1}</td>
-            <td><button class="adm-btn-sm adm-btn-danger" data-blockip="${escA(v.ip)}">Block</button></td>
+            <td>${actionBtn}</td>
           </tr>
-        `).join('') : `<tr><td colspan="9" style="text-align:center;color:#94a3b8;">No visitors recorded in last 24h.</td></tr>`;
+        `; }).join('') : `<tr><td colspan="9" style="text-align:center;color:#94a3b8;">No visitors recorded in last 24h.</td></tr>`;
 
         vBody.querySelectorAll('[data-blockip]').forEach(b => {
           b.addEventListener('click', async () => {
@@ -5630,6 +5641,17 @@ dlBtn.addEventListener('click',async function(){
               const r = await adminFetch('/api/admin/block-ip', { method: 'POST', body: JSON.stringify({ ip }) });
               if (r.error) showToast(r.error, 'error');
               else { showToast(`Blocked IP ${ip}`, 'warn'); loadAdminOverview(); }
+            } catch (err) { showToast(err.message, 'error'); }
+          });
+        });
+
+        vBody.querySelectorAll('[data-unblockrow]').forEach(b => {
+          b.addEventListener('click', async () => {
+            const ip = b.getAttribute('data-unblockrow');
+            try {
+              const r = await adminFetch('/api/admin/unblock-ip', { method: 'POST', body: JSON.stringify({ ip }) });
+              if (r.error) showToast(r.error, 'error');
+              else { showToast(`Unblocked IP ${ip}`, 'success'); loadAdminOverview(); }
             } catch (err) { showToast(err.message, 'error'); }
           });
         });
