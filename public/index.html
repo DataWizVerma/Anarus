@@ -1166,6 +1166,7 @@
           <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#ff69b4;vertical-align:middle;margin-right:4px;"></span>Unit format (in./oz./lbs. dot, Oz/PSI/GPM case)</span>
           <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#98fb98;border:1px solid #aaa;vertical-align:middle;margin-right:4px;"></span>Minor words (With/For/And...) / Desc starts with number</span>
           <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#dc143c;vertical-align:middle;margin-right:4px;"></span>Broken Link</span>
+          <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#38bdf8;vertical-align:middle;margin-right:4px;"></span>Low-res image (&lt;256px)</span>
           <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#ff7f50;vertical-align:middle;margin-right:4px;"></span>Spelling mistake</span>
           <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#fffde7;border:1px solid #aaa;vertical-align:middle;margin-right:4px;"></span>Column issue summary (last row)</span>
         </div>
@@ -2771,6 +2772,7 @@ processSheetsBtn.addEventListener('click', async () => {
     const PINK   = fill('FFFF69B4'); // in./lbs. unit suffix in numeric-only columns
     const LIME   = fill('FF98FB98'); // proper case issue / description starts with number
     const BROKEN = fill('FFDC143C'); // broken link (crimson)
+    const LOWRES = fill('FF38BDF8'); // low-resolution image < 256px (sky blue)
     const CORAL  = fill('FFFF7F50'); // spelling mistake (coral)
 
     // ── Columns that must contain ONLY numbers (no "in." / "lbs." text) ───────
@@ -3158,6 +3160,7 @@ processSheetsBtn.addEventListener('click', async () => {
       const lhdr = hdr.toLowerCase();
       const isNumericCol = NUMERIC_ONLY_COLS.has(lhdr);
       if (issues.some(i => i.includes('Broken link'))) return BROKEN;
+      if (issues.some(i => i.includes('Low resolution image'))) return LOWRES;
       if (issues.some(i => i.includes('Spelling mistake'))) return CORAL;
       if (issues.some(i => i.includes('UPC must be 12 digits'))) return RED;
       if (issues.some(i => i.includes('in.') || i.includes('oz.') || i.includes('lbs.') || i.includes('Unit suffix') || i.includes('Unit format:'))) return PINK;
@@ -3232,7 +3235,15 @@ processSheetsBtn.addEventListener('click', async () => {
             try {
               const r = await fetch('/api/check-link?url=' + encodeURIComponent(u), { signal: AbortSignal.timeout(30000) });
               const d = await r.json();
-              const resObj = { ok: d.ok, status: d.status, error: d.error || '' };
+              const resObj = {
+                ok: d.ok,
+                status: d.status,
+                error: d.error || '',
+                width: d.width || 0,
+                height: d.height || 0,
+                lowRes: Boolean(d.lowRes),
+                format: d.format || ''
+              };
               linkStatusMap.set(u, resObj);
               linkStatusMap.set(u.replace(/ /g, '%20'), resObj);
             } catch (indErr) {
@@ -3367,12 +3378,18 @@ processSheetsBtn.addEventListener('click', async () => {
 
           const issues = [];
 
-          // If cell has URL(s) -> check broken status
+          // Always skip internal/metadata columns (never highlight companyName / fileName)
+          const lhdrCell = hdr.toLowerCase();
+          if (lhdrCell === 'companyname' || lhdrCell === 'filename') return;
+
+          // If cell has URL(s) -> check broken status & image resolution (< 256px)
           if (hasUrls) {
             for (const u of cellUrls) {
               const res = getUrlStatus(u);
               if (res && !res.ok) {
                 issues.push(`Broken link (${res.error || res.status || 'unreachable'}): ${u}`);
+              } else if (res && res.lowRes) {
+                issues.push(`Low resolution image (${res.width}x${res.height} px, min 256x256): ${u}`);
               }
             }
             if (isMissing) issues.push('Empty required field');
