@@ -540,6 +540,22 @@ async function processUpcValidationBatch(socket, items, cancelled) {
   }
 }
 
+// ─── Active Live Users Tracking (real unique visitors) ──────────────────────
+const activePresenceUsers = new Map(); // visitorId -> Set<socketId>
+const socketToVisitor = new Map();     // socketId -> visitorId
+
+function getActiveUserCount() {
+  return activePresenceUsers.size;
+}
+
+function broadcastActiveUsers() {
+  io.emit('activeUsers', { count: getActiveUserCount() });
+}
+
+app.get('/api/active-users', (req, res) => {
+  res.json({ count: getActiveUserCount() });
+});
+
 // ─── Socket connections ──────────────────────────────────────────────────────
 io.on('connection', (socket) => {
   console.log('Client connected:', socket.id);
@@ -551,6 +567,33 @@ io.on('connection', (socket) => {
 
   let isUpcValScanning = false;
   const upcValCancelled = { value: false };
+
+  // Presence registration (deduplicates multiple tabs/sockets per browser)
+  socket.on('registerPresence', (data) => {
+    const rawId = data && typeof data.visitorId === 'string' ? data.visitorId.trim().slice(0, 64) : '';
+    const visitorId = rawId || socket.id;
+
+    // Clean up prior visitor mapping for this socket if re-registering
+    const prevVid = socketToVisitor.get(socket.id);
+    if (prevVid && prevVid !== visitorId) {
+      const prevSet = activePresenceUsers.get(prevVid);
+      if (prevSet) {
+        prevSet.delete(socket.id);
+        if (prevSet.size === 0) activePresenceUsers.delete(prevVid);
+      }
+    }
+
+    if (!activePresenceUsers.has(visitorId)) {
+      activePresenceUsers.set(visitorId, new Set());
+    }
+    activePresenceUsers.get(visitorId).add(socket.id);
+    socketToVisitor.set(socket.id, visitorId);
+    broadcastActiveUsers();
+  });
+
+  socket.on('getActiveUsers', () => {
+    socket.emit('activeUsers', { count: getActiveUserCount() });
+  });
 
   // Broken Link Checker events
   socket.on('startCheck', async (data) => {
@@ -634,7 +677,17 @@ io.on('connection', (socket) => {
     cancelled.value = true;
     upcCancelled.value = true;
     upcValCancelled.value = true;
-    imgCancelled.value = true;
+
+    const vid = socketToVisitor.get(socket.id);
+    if (vid) {
+      socketToVisitor.delete(socket.id);
+      const set = activePresenceUsers.get(vid);
+      if (set) {
+        set.delete(socket.id);
+        if (set.size === 0) activePresenceUsers.delete(vid);
+      }
+      broadcastActiveUsers();
+    }
     console.log('Client disconnected:', socket.id);
   });
 });
