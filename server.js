@@ -5,7 +5,6 @@ const axios = require('axios');
 const { findUpcForItem } = require('./upc-finder');
 const { validateUpcItem } = require('./upc-validator');
 const adminStore = require('./admin-store');
-const { MIN_IMAGE_DIMENSION, shouldProbeImageUrl, probeImageDimensions } = require('./image-dimensions');
 
 adminStore.initPersistence();
 
@@ -76,15 +75,11 @@ app.get('/api/check-link', rejectIfBlockedIp, async (req, res) => {
     return res.json({ ok: false, status: 0, error: 'Invalid URL' });
   }
   try {
-    const result = await checkLink(url.trim(), { value: false }, { checkImageRes: true });
+    const result = await checkLink(url.trim(), { value: false });
     res.json({
       ok: !result.isBroken,
       status: result.statusMessage,
-      error: result.isBroken ? result.statusMessage : '',
-      width: result.width || 0,
-      height: result.height || 0,
-      lowRes: Boolean(result.lowRes),
-      format: result.format || ''
+      error: result.isBroken ? result.statusMessage : ''
     });
   } catch (e) {
     res.json({ ok: false, status: 0, error: e.message || 'Check failed' });
@@ -102,15 +97,11 @@ app.post('/api/check-links-batch', rejectIfBlockedIp, async (req, res) => {
     const chunk = urls.slice(i, i + CONCURRENCY);
     await Promise.all(chunk.map(async (u) => {
       try {
-        const r = await checkLink(u.trim(), { value: false }, { checkImageRes: true });
+        const r = await checkLink(u.trim(), { value: false });
         results[u] = {
           ok: !r.isBroken,
           status: r.statusMessage,
-          error: r.isBroken ? r.statusMessage : '',
-          width: r.width || 0,
-          height: r.height || 0,
-          lowRes: Boolean(r.lowRes),
-          format: r.format || ''
+          error: r.isBroken ? r.statusMessage : ''
         };
       } catch (err) {
         results[u] = { ok: false, status: 0, error: err.message || 'Check failed' };
@@ -255,7 +246,7 @@ const USER_AGENT =
   '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
 // ─── Per-URL link check ──────────────────────────────────────────────────────
-async function checkLink(url, cancelled, opts = {}) {
+async function checkLink(url, cancelled) {
   if (cancelled && cancelled.value) return { url, isBroken: true, statusMessage: 'Cancelled' };
 
   // Normalize URL: encode unencoded spaces (%20) for valid HTTP requests
@@ -271,20 +262,6 @@ async function checkLink(url, cancelled, opts = {}) {
   const cancelCheck = setInterval(() => {
     if (cancelled && cancelled.value) controller.abort();
   }, 200);
-
-  async function finalizeWorkingResult(statusMessage, contentType) {
-    const resObj = { url, isBroken: false, statusMessage };
-    if (opts && opts.checkImageRes && shouldProbeImageUrl(targetUrl, contentType)) {
-      const dims = await probeImageDimensions(targetUrl, cancelled);
-      if (dims && dims.width > 0 && dims.height > 0) {
-        resObj.width = dims.width;
-        resObj.height = dims.height;
-        resObj.format = dims.format || '';
-        resObj.lowRes = dims.width < MIN_IMAGE_DIMENSION || dims.height < MIN_IMAGE_DIMENSION;
-      }
-    }
-    return resObj;
-  }
 
   try {
     // 1. Fast HEAD request first (10s)
@@ -303,10 +280,11 @@ async function checkLink(url, cancelled, opts = {}) {
       if (headRes.status >= 200 && headRes.status < 400) {
         clearTimeout(timeoutId);
         clearInterval(cancelCheck);
-        return await finalizeWorkingResult(
-          `${headRes.status} ${headRes.statusText || ''}`.trim(),
-          headRes.headers['content-type'] || ''
-        );
+        return {
+          url,
+          isBroken: false,
+          statusMessage: `${headRes.status} ${headRes.statusText || ''}`.trim(),
+        };
       }
     } catch (headErr) {
       // HEAD timed out, blocked, or failed — fall through to Range GET
@@ -339,16 +317,11 @@ async function checkLink(url, cancelled, opts = {}) {
 
     isWorking = getRes.status >= 200 && getRes.status < 400;
     statusMessage = `${getRes.status} ${getRes.statusText || ''}`.trim();
-    const getContentType = getRes.headers['content-type'] || '';
     if (getRes.data && getRes.data.destroy) getRes.data.destroy();
-
-    if (isWorking) {
-      return await finalizeWorkingResult(statusMessage, getContentType);
-    }
 
     return {
       url,
-      isBroken: true,
+      isBroken: !isWorking,
       statusMessage: statusMessage,
     };
   } catch (error) {
