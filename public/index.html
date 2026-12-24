@@ -753,6 +753,86 @@
       border-top: 1px solid rgba(255,255,255,0.06);
     }
 
+    /* ── Live Announcement & Tool Lock ───────────────────────────── */
+    .announce-banner {
+      display: none; align-items: center; gap: 0.75rem;
+      padding: 0.75rem 1rem; border-radius: 10px; margin-bottom: 1.25rem;
+      font-size: 0.84rem; font-weight: 600;
+      border: 1px solid rgba(59,130,246,0.3);
+      background: #eff6ff; color: #1e40af;
+      box-shadow: var(--shadow);
+    }
+    .announce-banner.show { display: flex; }
+    .announce-banner.warn  { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+    .announce-banner.alert { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+    .tool-locked-box {
+      background: var(--surface); border: 1px dashed var(--border2); border-radius: var(--radius-lg);
+      padding: 3rem 1.5rem; text-align: center; color: var(--text2); box-shadow: var(--shadow);
+    }
+    .tool-locked-box i { font-size: 2.2rem; color: var(--yellow); margin-bottom: 0.75rem; }
+
+    /* ── Hidden Admin Modals ─────────────────────────────────────── */
+    .adm-overlay {
+      display: none; position: fixed; inset: 0; z-index: 9999;
+      background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(6px);
+      align-items: center; justify-content: center; padding: 1rem;
+    }
+    .adm-overlay.open { display: flex; animation: fadeUp 0.2s ease; }
+    .adm-login-card {
+      width: min(400px, 94vw); background: #0f172a; color: #f8fafc;
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 16px;
+      padding: 1.75rem; box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    }
+    .adm-login-card h3 { font-size: 1.15rem; font-weight: 800; margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.5rem; }
+    .adm-login-card p { font-size: 0.76rem; color: #94a3b8; margin-bottom: 1.15rem; }
+    .adm-input {
+      width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);
+      color: #fff; font-size: 0.84rem; outline: none; margin-bottom: 0.8rem;
+      font-family: inherit;
+    }
+    .adm-input:focus { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.25); }
+    .adm-dash-card {
+      width: min(1160px, 97vw); max-height: 92vh; background: #0f172a; color: #f1f5f9;
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 16px;
+      display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 28px 70px rgba(0,0,0,0.65);
+    }
+    .adm-dash-hdr {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
+      padding: 1rem 1.35rem; background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .adm-dash-body { padding: 1.25rem; overflow-y: auto; flex: 1; }
+    .adm-kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 0.75rem; margin-bottom: 1.15rem;
+    }
+    .adm-kpi {
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px; padding: 0.85rem 0.95rem;
+    }
+    .adm-kpi .k-lbl { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; font-weight: 600; }
+    .adm-kpi .k-val { font-size: 1.35rem; font-weight: 800; color: #fff; margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
+    .adm-kpi .k-sub { font-size: 0.68rem; color: #64748b; margin-top: 0.15rem; }
+    .adm-tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.6rem; }
+    .adm-tab {
+      background: rgba(255,255,255,0.05); color: #94a3b8; border: 1px solid rgba(255,255,255,0.08);
+      padding: 0.42rem 0.85rem; border-radius: 8px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+    .adm-tab.active { background: #6366f1; color: #fff; border-color: #6366f1; }
+    .adm-tbl-wrap { overflow-x: auto; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; background: rgba(2,6,23,0.45); }
+    .adm-tbl { width: 100%; border-collapse: collapse; font-size: 0.76rem; text-align: left; }
+    .adm-tbl th { padding: 0.6rem 0.75rem; background: rgba(255,255,255,0.04); color: #94a3b8; font-weight: 600; font-size: 0.68rem; text-transform: uppercase; white-space: nowrap; }
+    .adm-tbl td { padding: 0.6rem 0.75rem; border-top: 1px solid rgba(255,255,255,0.06); color: #e2e8f0; vertical-align: middle; }
+    .adm-badge-on  { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; font-size: 0.68rem; font-weight: 700; background: rgba(34,197,94,0.16); color: #86efac; }
+    .adm-badge-off { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; font-size: 0.68rem; font-weight: 600; background: rgba(148,163,184,0.14); color: #94a3b8; }
+    .adm-panel { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
+    .adm-btn-sm { padding: 0.3rem 0.65rem; border-radius: 6px; font-size: 0.71rem; font-weight: 600; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: #e2e8f0; cursor: pointer; }
+    .adm-btn-sm:hover { background: rgba(255,255,255,0.14); }
+    .adm-btn-danger { border-color: rgba(239,68,68,0.4); color: #fca5a5; background: rgba(239,68,68,0.12); }
+    .adm-btn-danger:hover { background: rgba(239,68,68,0.24); }
+
     /* ── Responsive ──────────────────────────────────────────────── */
     @media (max-width: 768px) {
       .sidebar { transform: translateX(-100%); }
@@ -776,7 +856,7 @@
 
 <!-- ═════════════ SIDEBAR ═════════════ -->
 <aside class="sidebar" id="sidebar">
-  <div class="sidebar-logo">
+  <div class="sidebar-logo" id="sidebarLogoTrigger" style="user-select:none;">
     <div class="logo-mark">⚡</div>
     <div>
       <div class="logo-name">BlazeTools</div>
@@ -828,9 +908,20 @@
 
 <!-- ═════════════ MAIN ═════════════ -->
 <main class="main">
+  <div class="announce-banner" id="globalAnnouncementBanner">
+    <i class="fas fa-bullhorn"></i>
+    <span id="globalAnnouncementText"></span>
+  </div>
+
   <div class="page-hd">
     <h1>⚡ BlazeTools Dashboard</h1>
     <p>Open links in bulk · Validate broken URLs · Clean Excel data — all in one place.</p>
+  </div>
+
+  <div class="tool-locked-box" id="toolLockedOverlay" style="display:none; margin-bottom:1.25rem;">
+    <i class="fas fa-lock"></i>
+    <h3 style="margin-bottom:0.35rem; color:var(--text);">Tool Temporarily Disabled</h3>
+    <p id="toolLockedReason" style="font-size:0.85rem; color:var(--text2);"></p>
   </div>
 
   <!-- ══════════════════════════════════════════════════════════════
@@ -1475,6 +1566,145 @@
   </div>
 </div>
 
+<!-- ═════════════ HIDDEN ADMIN LOGIN & DASHBOARD MODALS ═════════════ -->
+<div class="adm-overlay" id="adminLoginOverlay">
+  <div class="adm-login-card">
+    <h3><i class="fas fa-shield-halved" style="color:#6366f1;"></i> Admin Access</h3>
+    <p>Sign in with your administrator credentials to view analytics &amp; controls.</p>
+    <form id="adminLoginForm">
+      <input type="email" class="adm-input" id="adminEmailInput" placeholder="Admin Email" required autocomplete="username">
+      <input type="password" class="adm-input" id="adminPassInput" placeholder="Password" required autocomplete="current-password">
+      <div id="adminLoginErr" style="color:#f87171; font-size:0.76rem; margin-bottom:0.7rem; display:none;"></div>
+      <div style="display:flex; gap:0.5rem; justify-content:flex-end;">
+        <button type="button" class="btn btn-ghost btn-sm" id="adminLoginCancelBtn" style="color:#94a3b8; border-color:rgba(255,255,255,0.14);">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="adminLoginSubmitBtn"><i class="fas fa-right-to-bracket"></i> Sign In</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="adm-overlay" id="adminDashOverlay">
+  <div class="adm-dash-card">
+    <div class="adm-dash-hdr">
+      <div style="display:flex; align-items:center; gap:0.65rem;">
+        <div style="width:34px; height:34px; border-radius:9px; background:linear-gradient(135deg,#6366f1,#a855f7); display:flex; align-items:center; justify-content:center; color:#fff;"><i class="fas fa-user-shield"></i></div>
+        <div>
+          <div style="font-weight:800; font-size:0.98rem;">BlazeTools Admin Control Center</div>
+          <div style="font-size:0.7rem; color:#94a3b8;" id="admPersistBadge">Loading status...</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+        <button class="adm-btn-sm" id="admRefreshBtn"><i class="fas fa-rotate"></i> Refresh</button>
+        <button class="adm-btn-sm adm-btn-danger" id="admLogoutBtn"><i class="fas fa-right-from-bracket"></i> Logout</button>
+        <button class="adm-btn-sm" id="admCloseBtn"><i class="fas fa-xmark"></i> Close</button>
+      </div>
+    </div>
+
+    <div class="adm-dash-body">
+      <!-- KPI Row -->
+      <div class="adm-kpi-grid" id="admKpiGrid">
+        <div class="adm-kpi"><div class="k-lbl">Live Users Now</div><div class="k-val" id="admKpiLive">—</div><div class="k-sub">Real-time online</div></div>
+        <div class="adm-kpi"><div class="k-lbl">24h Visitors</div><div class="k-val" id="admKpi24h">—</div><div class="k-sub">Unique browsers</div></div>
+        <div class="adm-kpi"><div class="k-lbl">DQC Files Checked</div><div class="k-val" id="admKpiDqc">—</div><div class="k-sub" id="admKpiDqcRows">0 rows</div></div>
+        <div class="adm-kpi"><div class="k-lbl">UPC Items Checked</div><div class="k-val" id="admKpiUpc">—</div><div class="k-sub" id="admKpiUpcSub">0 found / 0 val</div></div>
+        <div class="adm-kpi"><div class="k-lbl">Links Scanned</div><div class="k-val" id="admKpiLinks">—</div><div class="k-sub" id="admKpiLinksSub">0 scans / 0 broken</div></div>
+        <div class="adm-kpi"><div class="k-lbl">ZIPs Generated</div><div class="k-val" id="admKpiZip">—</div><div class="k-sub" id="admKpiZipSub">0 files downloaded</div></div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="adm-tabs">
+        <button class="adm-tab active" data-admtab="visitors"><i class="fas fa-users"></i> Live &amp; 24h Visitors</button>
+        <button class="adm-tab" data-admtab="files"><i class="fas fa-file-excel"></i> Uploaded Files (DQC &amp; UPC)</button>
+        <button class="adm-tab" data-admtab="controls"><i class="fas fa-sliders"></i> Controls, Activity &amp; Health</button>
+      </div>
+
+      <!-- Tab 1: Visitors -->
+      <div id="admTab-visitors">
+        <div class="adm-tbl-wrap">
+          <table class="adm-tbl">
+            <thead>
+              <tr>
+                <th>Status</th><th>IP Address</th><th>Approx Location (City / ISP)</th>
+                <th>OS &amp; Browser</th><th>Screen / TZ</th><th>Tools Used</th>
+                <th>First / Last Active</th><th>Visits</th><th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="admVisitorsBody"><tr><td colspan="9" style="text-align:center;color:#94a3b8;">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 2: Uploaded Files -->
+      <div id="admTab-files" style="display:none;">
+        <div class="adm-tbl-wrap">
+          <table class="adm-tbl">
+            <thead>
+              <tr>
+                <th>Time</th><th>Tool</th><th>Action</th><th>File Name</th>
+                <th>Sheets / Rows</th><th>Location &amp; IP</th><th>Device</th>
+              </tr>
+            </thead>
+            <tbody id="admFilesBody"><tr><td colspan="7" style="text-align:center;color:#94a3b8;">No files logged yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 3: Controls, Activity & Health -->
+      <div id="admTab-controls" style="display:none;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px,1fr)); gap:1rem;">
+          <!-- Live Announcement -->
+          <div class="adm-panel">
+            <div style="font-weight:700; font-size:0.86rem; margin-bottom:0.6rem;"><i class="fas fa-bullhorn" style="color:#60a5fa;"></i> Live Announcement Banner</div>
+            <input type="text" class="adm-input" id="admAnnText" placeholder="Enter message shown to all live users (leave empty to hide)...">
+            <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+              <select class="adm-input" id="admAnnType" style="width:auto; margin-bottom:0;">
+                <option value="info">Info (Blue)</option>
+                <option value="warn">Warning (Amber)</option>
+                <option value="alert">Alert (Red)</option>
+              </select>
+              <button class="btn btn-primary btn-sm" id="admAnnSaveBtn">Publish Live</button>
+              <button class="adm-btn-sm" id="admAnnClearBtn">Clear Banner</button>
+            </div>
+          </div>
+
+          <!-- Remote Tool Locks -->
+          <div class="adm-panel">
+            <div style="font-weight:700; font-size:0.86rem; margin-bottom:0.6rem;"><i class="fas fa-lock" style="color:#fbbf24;"></i> Remote Tool Maintenance Locks</div>
+            <div style="display:flex; flex-wrap:wrap; gap:0.65rem; font-size:0.78rem; margin-bottom:0.75rem;">
+              <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" class="adm-lock-cb" value="bulk"> Bulk Opener</label>
+              <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" class="adm-lock-cb" value="broken"> Broken Link</label>
+              <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" class="adm-lock-cb" value="space"> Data Quality</label>
+              <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" class="adm-lock-cb" value="downloader"> Bulk Downloader</label>
+              <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" class="adm-lock-cb" value="upc"> UPC Finder</label>
+            </div>
+            <input type="text" class="adm-input" id="admLockMsg" placeholder="Maintenance reason message..." style="margin-bottom:0.55rem;">
+            <button class="btn btn-primary btn-sm" id="admSaveLocksBtn">Apply Locks</button>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px,1fr)); gap:1rem;">
+          <!-- Server Health & Blocked IPs -->
+          <div class="adm-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.6rem;">
+              <div style="font-weight:700; font-size:0.86rem;"><i class="fas fa-server" style="color:#34d399;"></i> Server Health &amp; Blocked IPs</div>
+              <button class="adm-btn-sm adm-btn-danger" id="admClearLogsBtn">Reset Stats &amp; Logs</button>
+            </div>
+            <div id="admHealthInfo" style="font-size:0.78rem; color:#cbd5e1; line-height:1.6; margin-bottom:0.75rem;">—</div>
+            <div style="font-size:0.74rem; color:#94a3b8; font-weight:600; margin-bottom:0.35rem;">Blocked IPs:</div>
+            <div id="admBlockedList" style="display:flex; flex-wrap:wrap; gap:0.4rem;">—</div>
+          </div>
+
+          <!-- Recent Activity & Errors -->
+          <div class="adm-panel">
+            <div style="font-weight:700; font-size:0.86rem; margin-bottom:0.6rem;"><i class="fas fa-clock-rotate-left" style="color:#a78bfa;"></i> Recent Tool Activity (24h)</div>
+            <div id="admActivityList" style="max-height:220px; overflow-y:auto; font-size:0.75rem; color:#cbd5e1; line-height:1.55;">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ═════════════ LIGHTBOX ═════════════ -->
 <div class="lightbox" id="lightbox">
   <div class="lb-bg" id="lbBg"></div>
@@ -1536,11 +1766,14 @@ overlay.addEventListener('click',   () => { sidebar.classList.remove('open'); ov
 const toolSections = document.querySelectorAll('.tool-section');
 const navItems     = document.querySelectorAll('.nav-item[data-tool]');
 
+let currentActiveToolId = 'bulk';
 function switchTool(id) {
+  currentActiveToolId = id;
   toolSections.forEach(s => s.classList.remove('active'));
   navItems.forEach(n => n.classList.remove('active'));
   document.getElementById('tool-' + id)?.classList.add('active');
   document.getElementById('nav-'  + id)?.classList.add('active');
+  if (typeof window.__btApplyToolLock === 'function') window.__btApplyToolLock(id);
   if (window.innerWidth <= 768) { sidebar.classList.remove('open'); overlay.classList.remove('show'); }
 }
 navItems.forEach(n => n.addEventListener('click', () => switchTool(n.dataset.tool)));
@@ -1829,6 +2062,7 @@ openLinksBtn.addEventListener('click', () => {
   if (batchRunning) return;
   let links = [...new Set(getLinks(bulkTA.value))];
   if (!links.length) { showToast('Please paste at least one valid HTTP/HTTPS link', 'error'); return; }
+  if (typeof window.__btTrackActivity === 'function') window.__btTrackActivity({ tool: 'bulk', action: 'open', itemCount: links.length });
 
   if (links.length <= BATCH_SIZE) {
     const rkt = document.createElement('div'); rkt.className='rocket-fly'; rkt.textContent='🚀';
@@ -2272,7 +2506,7 @@ brokenStartBtn.addEventListener('click', () => {
   if (brokenSocket?.connected) brokenSocket.disconnect();
   brokenSocket = io({ reconnection: false });
 
-  brokenSocket.on('connect', () => brokenSocket.emit('startCheck', { links: pairs.map(p=>p.url) }));
+  brokenSocket.on('connect', () => brokenSocket.emit('startCheck', { links: pairs.map(p=>p.url), visitorId: window.__btVisitorId || '' }));
 
   brokenSocket.on('progress', d => {
     const pct = Math.round(d.percent||0);
@@ -2470,6 +2704,9 @@ async function loadExcel(file) {
       }
       excelLoading.style.display = 'none';
       excelFileInput.value = '';
+      if (typeof window.__btTrackActivity === 'function') {
+        window.__btTrackActivity({ tool: 'dqc', action: 'upload', fileName: file.name, sheetsCount: names.length, rowCount: 0 });
+      }
       showToast(`${names.length} sheet(s) loaded`, 'success');
     } catch(err) {
       excelWorkbook = null;
@@ -3209,6 +3446,15 @@ processSheetsBtn.addEventListener('click', async () => {
     a.download = `${origFileName||'checked'}-DataQualityCheck-${dt}.xlsx`;
     a.href     = URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
     a.click(); URL.revokeObjectURL(a.href);
+    if (typeof window.__btTrackActivity === 'function') {
+      window.__btTrackActivity({
+        tool: 'dqc',
+        action: 'process',
+        fileName: (origFileName || 'checked') + '.xlsx',
+        sheetsCount: selected.length,
+        rowCount: totalRows
+      });
+    }
     excelStatus.textContent = '✅ File downloaded!';
     excelLoading.style.display = 'none'; processSheetsBtn.disabled = false;
     setProgress(100, 'Done!');
@@ -3560,6 +3806,9 @@ dlBtn.addEventListener('click',async function(){
     var dt2=new Date().toISOString().slice(0,10);
     var nm=sfx?'BlazeTools_'+sfx.replace(/^[_-]/,'')+'_'+dt2+'.zip':'BlazeTools_Download_'+dt2+'.zip';
     saveAs(content,nm);
+    if (typeof window.__btTrackActivity === 'function') {
+      window.__btTrackActivity({ tool: 'downloader', action: 'zip', fileName: nm, itemCount: done });
+    }
     dlStat.innerHTML=
       '<b>'+done+'</b> files downloaded successfully'+
       (errs?' &nbsp;&middot;&nbsp;<span style="color:var(--red)"> '+errs+' failed/warnings (see _ERRORS + report)</span>':'')+
@@ -4285,7 +4534,11 @@ dlBtn.addEventListener('click',async function(){
     });
 
     upcSocket.on('connect', () => {
-      upcSocket.emit('startUpcBatch', { items });
+      upcSocket.emit('startUpcBatch', {
+        items,
+        visitorId: window.__btVisitorId || '',
+        fileName: currentFile ? currentFile.name : ''
+      });
     });
 
     upcSocket.on('upcProgress', (d) => {
@@ -4414,7 +4667,11 @@ dlBtn.addEventListener('click',async function(){
     });
 
     upcSocket.on('connect', () => {
-      upcSocket.emit('startUpcValBatch', { items });
+      upcSocket.emit('startUpcValBatch', {
+        items,
+        visitorId: window.__btVisitorId || '',
+        fileName: currentFile ? currentFile.name : ''
+      });
     });
 
     upcSocket.on('upcValProgress', (d) => {
@@ -5046,13 +5303,12 @@ dlBtn.addEventListener('click',async function(){
 
 
 // ══════════════════════════════════════════════════════════════════════════════
-// REAL-TIME ACTIVE USERS PRESENCE (Sidebar Live Counter)
+// REAL-TIME PRESENCE, ACTIVITY TRACKING & HIDDEN ADMIN CONTROL CENTER
 // ══════════════════════════════════════════════════════════════════════════════
 (function() {
   const countEl = document.getElementById('liveUsersCount');
   const dotEl   = document.getElementById('liveUsersDot');
   const boxEl   = document.getElementById('liveUsersBox');
-  if (!countEl || !dotEl || typeof io !== 'function') return;
 
   let visitorId = '';
   try {
@@ -5066,8 +5322,29 @@ dlBtn.addEventListener('click',async function(){
   } catch (_) {
     visitorId = 'v_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
   }
+  window.__btVisitorId = visitorId;
+
+  const clientScreen = (window.screen && screen.width && screen.height) ? `${screen.width}x${screen.height}` : '';
+  const clientTz = (Intl && Intl.DateTimeFormat) ? (Intl.DateTimeFormat().resolvedOptions().timeZone || '') : '';
+
+  window.__btTrackActivity = function(payload) {
+    try {
+      fetch('/api/track-activity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          ...payload,
+          visitorId,
+          screen: clientScreen,
+          timezone: clientTz
+        })
+      }).catch(() => {});
+    } catch (_) {}
+  };
 
   function renderCount(n) {
+    if (!countEl || !dotEl) return;
     const val = Math.max(1, parseInt(n, 10) || 1);
     countEl.textContent = String(val);
     dotEl.classList.add('online');
@@ -5078,17 +5355,389 @@ dlBtn.addEventListener('click',async function(){
     }
   }
 
-  const presenceSocket = io({ transports: ['websocket', 'polling'] });
-  presenceSocket.on('connect', () => {
-    presenceSocket.emit('registerPresence', { visitorId });
-  });
-  presenceSocket.on('activeUsers', (data) => {
-    if (data && typeof data.count === 'number') {
-      renderCount(data.count);
+  // ── Global Public Config (Announcement + Tool Locks) ───────────────────────
+  let publicConfig = { announcement: { text: '', type: 'info' }, lockedTools: {}, lockMessage: '' };
+  const annBanner = document.getElementById('globalAnnouncementBanner');
+  const annText   = document.getElementById('globalAnnouncementText');
+  const lockBox   = document.getElementById('toolLockedOverlay');
+  const lockReasonEl = document.getElementById('toolLockedReason');
+
+  window.__btApplyToolLock = function(toolId) {
+    const isLocked = !!(publicConfig && publicConfig.lockedTools && publicConfig.lockedTools[toolId]);
+    const sec = document.getElementById('tool-' + toolId);
+    if (lockBox && sec) {
+      if (isLocked) {
+        sec.style.display = 'none';
+        lockBox.style.display = 'block';
+        if (lockReasonEl) lockReasonEl.textContent = publicConfig.lockMessage || 'This tool is temporarily disabled by Admin.';
+      } else {
+        sec.style.display = '';
+        lockBox.style.display = 'none';
+      }
+    }
+  };
+
+  function applyPublicConfig(cfg) {
+    if (!cfg) return;
+    publicConfig = cfg;
+    if (annBanner && annText) {
+      const text = cfg.announcement && cfg.announcement.text ? cfg.announcement.text.trim() : '';
+      if (text) {
+        annText.textContent = text;
+        annBanner.className = 'announce-banner show ' + (cfg.announcement.type === 'warn' || cfg.announcement.type === 'alert' ? cfg.announcement.type : '');
+      } else {
+        annBanner.className = 'announce-banner';
+        annText.textContent = '';
+      }
+    }
+    if (typeof currentActiveToolId !== 'undefined') {
+      window.__btApplyToolLock(currentActiveToolId);
+    }
+  }
+
+  fetch('/api/public-config').then(r => r.json()).then(cfg => {
+    if (cfg.blocked) {
+      showToast('Access temporarily restricted by Admin.', 'error', 8000);
+    }
+    applyPublicConfig(cfg);
+  }).catch(() => {});
+
+  if (typeof io === 'function') {
+    const presenceSocket = io({ transports: ['websocket', 'polling'] });
+    presenceSocket.on('connect', () => {
+      presenceSocket.emit('registerPresence', {
+        visitorId,
+        screen: clientScreen,
+        timezone: clientTz
+      });
+    });
+    presenceSocket.on('activeUsers', (data) => {
+      if (data && typeof data.count === 'number') renderCount(data.count);
+    });
+    presenceSocket.on('configUpdate', (cfg) => applyPublicConfig(cfg));
+    presenceSocket.on('blockedByAdmin', () => {
+      showToast('Your session was disconnected by Admin.', 'error', 8000);
+    });
+    presenceSocket.on('disconnect', () => {
+      if (dotEl) dotEl.classList.remove('online');
+    });
+  }
+
+  // ── Hidden Admin Trigger (3 clicks on logo OR ?admin=1 / #admin) ───────────
+  const ADMIN_TOKEN_KEY = 'blazetools_admin_token';
+  const loginOverlay = document.getElementById('adminLoginOverlay');
+  const dashOverlay  = document.getElementById('adminDashOverlay');
+  const loginForm    = document.getElementById('adminLoginForm');
+  const loginErr     = document.getElementById('adminLoginErr');
+  const emailIn      = document.getElementById('adminEmailInput');
+  const passIn       = document.getElementById('adminPassInput');
+  const logoTrigger  = document.getElementById('sidebarLogoTrigger');
+
+  let adminRefreshTimer = null;
+
+  function getAdminToken() {
+    try { return sessionStorage.getItem(ADMIN_TOKEN_KEY) || ''; } catch (_) { return ''; }
+  }
+  function setAdminToken(tok) {
+    try {
+      if (tok) sessionStorage.setItem(ADMIN_TOKEN_KEY, tok);
+      else sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+    } catch (_) {}
+  }
+
+  function escA(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function fmtTime(ts) {
+    if (!ts) return '—';
+    try { return new Date(ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+    catch (_) { return '—'; }
+  }
+  function fmtUptime(sec) {
+    const s = Math.max(0, parseInt(sec, 10) || 0);
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    return `${h}h ${m}m ${r}s`;
+  }
+
+  async function adminFetch(url, opts = {}) {
+    const tok = getAdminToken();
+    const res = await fetch(url, {
+      ...opts,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + tok,
+        ...(opts.headers || {})
+      }
+    });
+    if (res.status === 401) {
+      setAdminToken('');
+      closeAdminDash();
+      openAdminLogin();
+      throw new Error('Session expired. Please sign in again.');
+    }
+    return res.json();
+  }
+
+  function openAdminLogin() {
+    if (!loginOverlay) return;
+    if (loginErr) loginErr.style.display = 'none';
+    loginOverlay.classList.add('open');
+    setTimeout(() => emailIn && emailIn.focus(), 50);
+  }
+  function closeAdminLogin() {
+    if (loginOverlay) loginOverlay.classList.remove('open');
+  }
+  function openAdminDash() {
+    if (!dashOverlay) return;
+    dashOverlay.classList.add('open');
+    loadAdminOverview();
+    if (adminRefreshTimer) clearInterval(adminRefreshTimer);
+    adminRefreshTimer = setInterval(() => {
+      if (dashOverlay.classList.contains('open')) loadAdminOverview();
+    }, 8000);
+  }
+  function closeAdminDash() {
+    if (dashOverlay) dashOverlay.classList.remove('open');
+    if (adminRefreshTimer) { clearInterval(adminRefreshTimer); adminRefreshTimer = null; }
+  }
+
+  async function triggerAdminEntry() {
+    const tok = getAdminToken();
+    if (tok) {
+      openAdminDash();
+    } else {
+      openAdminLogin();
+    }
+  }
+
+  // 3 rapid clicks on ⚡ BlazeTools Power Dashboard logo
+  if (logoTrigger) {
+    let clicks = 0, clickTimer = null;
+    logoTrigger.addEventListener('click', () => {
+      clicks++;
+      if (clickTimer) clearTimeout(clickTimer);
+      if (clicks >= 3) {
+        clicks = 0;
+        triggerAdminEntry();
+      } else {
+        clickTimer = setTimeout(() => { clicks = 0; }, 1400);
+      }
+    });
+  }
+
+  // Support secret URL ?admin=1 or #admin
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get('admin') === '1' || window.location.hash === '#admin') {
+      setTimeout(triggerAdminEntry, 250);
+    }
+  } catch (_) {}
+
+  document.getElementById('adminLoginCancelBtn')?.addEventListener('click', closeAdminLogin);
+  document.getElementById('admCloseBtn')?.addEventListener('click', closeAdminDash);
+  document.getElementById('admRefreshBtn')?.addEventListener('click', loadAdminOverview);
+
+  loginForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (loginErr) loginErr.style.display = 'none';
+    const submitBtn = document.getElementById('adminLoginSubmitBtn');
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailIn.value, password: passIn.value })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.token) {
+        if (loginErr) { loginErr.textContent = data.error || 'Login failed'; loginErr.style.display = 'block'; }
+      } else {
+        setAdminToken(data.token);
+        passIn.value = '';
+        closeAdminLogin();
+        openAdminDash();
+      }
+    } catch (err) {
+      if (loginErr) { loginErr.textContent = err.message || 'Network error'; loginErr.style.display = 'block'; }
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
-  presenceSocket.on('disconnect', () => {
-    dotEl.classList.remove('online');
+
+  document.getElementById('admLogoutBtn')?.addEventListener('click', async () => {
+    try { await adminFetch('/api/admin/logout', { method: 'POST' }); } catch (_) {}
+    setAdminToken('');
+    closeAdminDash();
+    showToast('Admin logged out', 'info');
+  });
+
+  // Tabs inside Admin Dash
+  document.querySelectorAll('.adm-tab[data-admtab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.adm-tab[data-admtab]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const target = btn.dataset.admtab;
+      ['visitors', 'files', 'controls'].forEach(t => {
+        const el = document.getElementById('admTab-' + t);
+        if (el) el.style.display = (t === target) ? 'block' : 'none';
+      });
+    });
+  });
+
+  async function loadAdminOverview() {
+    try {
+      const d = await adminFetch('/api/admin/overview');
+      const st = d.stats || {};
+      const h = d.health || {};
+
+      document.getElementById('admPersistBadge').textContent = `${h.persistence || 'In-Memory'} · Uptime: ${fmtUptime(h.uptimeSec)}`;
+      document.getElementById('admKpiLive').textContent = d.liveCount ?? 0;
+      document.getElementById('admKpi24h').textContent  = d.visitors24hCount ?? 0;
+      document.getElementById('admKpiDqc').textContent  = st.dqcFilesProcessed ?? 0;
+      document.getElementById('admKpiDqcRows').textContent = `${st.dqcUploads || 0} loaded · ${(st.dqcRowsChecked || 0).toLocaleString()} rows`;
+      document.getElementById('admKpiUpc').textContent  = (st.upcFoundItems || 0) + (st.upcValidatedItems || 0);
+      document.getElementById('admKpiUpcSub').textContent = `${st.upcFoundItems || 0} find · ${st.upcValidatedItems || 0} val`;
+      document.getElementById('admKpiLinks').textContent = (st.brokenLinksChecked || 0).toLocaleString();
+      document.getElementById('admKpiLinksSub').textContent = `${st.brokenLinkScans || 0} scans · ${st.brokenLinksFound || 0} broken`;
+      document.getElementById('admKpiZip').textContent  = st.zipDownloads ?? 0;
+      document.getElementById('admKpiZipSub').textContent = `${st.zipFilesDownloaded || 0} files zipped`;
+
+      // Populate Visitors table
+      const vBody = document.getElementById('admVisitorsBody');
+      if (vBody) {
+        const list = d.visitors || [];
+        vBody.innerHTML = list.length ? list.map(v => `
+          <tr>
+            <td>${v.isOnline ? `<span class="adm-badge-on">● Online (${v.liveTabs})</span>` : `<span class="adm-badge-off">Offline</span>`}</td>
+            <td style="font-family:monospace;">${escA(v.ip)}</td>
+            <td>
+              <div style="font-weight:600;">${escA(v.location || 'Unknown')}</div>
+              ${v.isp ? `<div style="font-size:0.68rem;color:#94a3b8;">${escA(v.isp)}</div>` : ''}
+            </td>
+            <td><div>${escA(v.os)}</div><div style="font-size:0.68rem;color:#94a3b8;">${escA(v.browser)}</div></td>
+            <td><div>${escA(v.screen || '—')}</div><div style="font-size:0.68rem;color:#94a3b8;">${escA(v.timezone || '')}</div></td>
+            <td style="font-size:0.7rem;color:#cbd5e1;">${(v.toolsUsed && v.toolsUsed.length) ? escA(v.toolsUsed.join(', ')) : '—'}</td>
+            <td style="font-size:0.7rem;"><div>${fmtTime(v.lastSeen)}</div><div style="color:#64748b;">1st: ${fmtTime(v.firstSeen)}</div></td>
+            <td style="text-align:center;">${v.visitCount || 1}</td>
+            <td><button class="adm-btn-sm adm-btn-danger" data-blockip="${escA(v.ip)}">Block</button></td>
+          </tr>
+        `).join('') : `<tr><td colspan="9" style="text-align:center;color:#94a3b8;">No visitors recorded in last 24h.</td></tr>`;
+
+        vBody.querySelectorAll('[data-blockip]').forEach(b => {
+          b.addEventListener('click', async () => {
+            const ip = b.getAttribute('data-blockip');
+            try {
+              const r = await adminFetch('/api/admin/block-ip', { method: 'POST', body: JSON.stringify({ ip }) });
+              if (r.error) showToast(r.error, 'error');
+              else { showToast(`Blocked IP ${ip}`, 'warn'); loadAdminOverview(); }
+            } catch (err) { showToast(err.message, 'error'); }
+          });
+        });
+      }
+
+      // Populate Files table
+      const fBody = document.getElementById('admFilesBody');
+      if (fBody) {
+        const files = d.fileLogs || [];
+        fBody.innerHTML = files.length ? files.map(f => `
+          <tr>
+            <td style="white-space:nowrap;font-size:0.7rem;">${fmtTime(f.timestamp)}</td>
+            <td><span class="adm-badge-on" style="background:rgba(99,102,241,0.18);color:#a5b4fc;">${escA(f.tool)}</span></td>
+            <td>${escA(f.action)}</td>
+            <td style="font-weight:700;color:#fff;word-break:break-word;">${escA(f.fileName)}</td>
+            <td>${f.sheetsCount ? `${f.sheetsCount} sheet(s) · ` : ''}${f.rowCount || 0} items/rows</td>
+            <td><div>${escA(f.location)}</div><div style="font-size:0.68rem;color:#94a3b8;font-family:monospace;">${escA(f.ip)}</div></td>
+            <td style="font-size:0.7rem;color:#94a3b8;">${escA(f.os)} / ${escA(f.browser)}</td>
+          </tr>
+        `).join('') : `<tr><td colspan="7" style="text-align:center;color:#94a3b8;">No uploaded files logged yet.</td></tr>`;
+      }
+
+      // Controls Tab
+      const cfg = d.publicConfig || {};
+      const annTextEl = document.getElementById('admAnnText');
+      const annTypeEl = document.getElementById('admAnnType');
+      if (annTextEl && document.activeElement !== annTextEl) annTextEl.value = (cfg.announcement && cfg.announcement.text) || '';
+      if (annTypeEl && document.activeElement !== annTypeEl) annTypeEl.value = (cfg.announcement && cfg.announcement.type) || 'info';
+
+      const lockMsgEl = document.getElementById('admLockMsg');
+      if (lockMsgEl && document.activeElement !== lockMsgEl) lockMsgEl.value = cfg.lockMessage || '';
+      document.querySelectorAll('.adm-lock-cb').forEach(cb => {
+        cb.checked = !!(cfg.lockedTools && cfg.lockedTools[cb.value]);
+      });
+
+      const hInfo = document.getElementById('admHealthInfo');
+      if (hInfo) {
+        hInfo.innerHTML =
+          `Uptime: <b>${fmtUptime(h.uptimeSec)}</b> &middot; Active Scans: <b>${h.activeScans || 0}</b><br>` +
+          `Memory: <b>${h.memoryHeapMb} MB</b> heap / <b>${h.memoryRssMb} MB</b> RSS<br>` +
+          `Storage: <b>${escA(h.persistence)}</b>`;
+      }
+
+      const blkEl = document.getElementById('admBlockedList');
+      if (blkEl) {
+        const bList = d.blockedIps || [];
+        blkEl.innerHTML = bList.length ? bList.map(ip =>
+          `<button class="adm-btn-sm" data-unblockip="${escA(ip)}" title="Click to unblock">${escA(ip)} &times;</button>`
+        ).join('') : `<span style="font-size:0.74rem;color:#64748b;">No blocked IPs</span>`;
+        blkEl.querySelectorAll('[data-unblockip]').forEach(b => {
+          b.addEventListener('click', async () => {
+            const ip = b.getAttribute('data-unblockip');
+            await adminFetch('/api/admin/unblock-ip', { method: 'POST', body: JSON.stringify({ ip }) });
+            showToast(`Unblocked ${ip}`, 'success');
+            loadAdminOverview();
+          });
+        });
+      }
+
+      const actEl = document.getElementById('admActivityList');
+      if (actEl) {
+        const acts = d.activityLogs || [];
+        const errs = d.recentErrors || [];
+        let html = acts.slice(0, 40).map(a =>
+          `<div style="padding:3px 0;border-bottom:1px solid rgba(255,255,255,0.05);">` +
+          `<span style="color:#64748b;">${fmtTime(a.timestamp)}</span> · <b>[${escA(a.tool)}]</b> ${escA(a.summary)} ` +
+          `<span style="color:#94a3b8;">(${escA(a.location)} / ${escA(a.ip)})</span></div>`
+        ).join('');
+        if (errs.length) {
+          html += `<div style="margin-top:8px;color:#fca5a5;font-weight:700;">Recent Server Errors:</div>` +
+            errs.slice(0, 10).map(er => `<div style="color:#fca5a5;">${fmtTime(er.timestamp)} [${escA(er.source)}]: ${escA(er.message)}</div>`).join('');
+        }
+        actEl.innerHTML = html || `<span style="color:#64748b;">No activity logged yet.</span>`;
+      }
+    } catch (err) {
+      // handled in adminFetch if 401
+    }
+  }
+
+  document.getElementById('admAnnSaveBtn')?.addEventListener('click', async () => {
+    const text = document.getElementById('admAnnText')?.value || '';
+    const type = document.getElementById('admAnnType')?.value || 'info';
+    await adminFetch('/api/admin/announcement', { method: 'POST', body: JSON.stringify({ text, type }) });
+    showToast('Announcement updated live!', 'success');
+    loadAdminOverview();
+  });
+
+  document.getElementById('admAnnClearBtn')?.addEventListener('click', async () => {
+    document.getElementById('admAnnText').value = '';
+    await adminFetch('/api/admin/announcement', { method: 'POST', body: JSON.stringify({ text: '', type: 'info' }) });
+    showToast('Announcement cleared', 'info');
+    loadAdminOverview();
+  });
+
+  document.getElementById('admSaveLocksBtn')?.addEventListener('click', async () => {
+    const lockedTools = {};
+    document.querySelectorAll('.adm-lock-cb').forEach(cb => { lockedTools[cb.value] = cb.checked; });
+    const lockMessage = document.getElementById('admLockMsg')?.value || '';
+    await adminFetch('/api/admin/tool-locks', { method: 'POST', body: JSON.stringify({ lockedTools, lockMessage }) });
+    showToast('Tool locks applied live!', 'success');
+    loadAdminOverview();
+  });
+
+  document.getElementById('admClearLogsBtn')?.addEventListener('click', async () => {
+    if (!confirm('Reset all usage counters, file logs, and activity history?')) return;
+    await adminFetch('/api/admin/clear-logs', { method: 'POST' });
+    showToast('Logs & stats reset', 'info');
+    loadAdminOverview();
   });
 })();
 
