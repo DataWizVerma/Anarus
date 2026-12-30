@@ -1865,6 +1865,7 @@ origSizeToggle.addEventListener('change', applyViewClass);
 
 // ── Clear preview ──
 clearPreviewBtn.addEventListener('click', () => {
+  if (typeof window.__btResetPreviewLoaders === 'function') window.__btResetPreviewLoaders();
   previewSection.style.display = 'none';
   previewGrid.innerHTML = '';
   previewItems = [];
@@ -2091,24 +2092,120 @@ openLinksBtn.addEventListener('click', () => {
 });
 
 // ════════════════════════════════════════════
-// VIEW ON PAGE MODE — Preview
+// VIEW ON PAGE MODE — Lazy & Throttled Preview
 // ════════════════════════════════════════════
-async function renderPdfCanvas(url, canvas, scale) {
-  if (!window.pdfjsLib) return { ok: false };
+let previewSessionToken = 0;
+let previewObserver = null;
+const proxyBlockedHosts = new Set();
+
+function makeThrottledQueue(concurrency, delayMs = 0) {
+  let active = 0;
+  const q = [];
+  function runNext() {
+    while (active < concurrency && q.length > 0) {
+      const { fn, resolve, reject, token } = q.shift();
+      if (token !== previewSessionToken) {
+        resolve({ cancelled: true });
+        continue;
+      }
+      active++;
+      Promise.resolve()
+        .then(() => fn())
+        .then(resolve, reject)
+        .finally(() => {
+          setTimeout(() => {
+            active--;
+            runNext();
+          }, delayMs);
+        });
+    }
+  }
+  return {
+    enqueue(fn, token) {
+      return new Promise((resolve, reject) => {
+        q.push({ fn, resolve, reject, token });
+        runNext();
+      });
+    },
+    clear() { q.length = 0; }
+  };
+}
+
+const pdfPreviewQueue = makeThrottledQueue(2, 150);
+const imgPreviewQueue = makeThrottledQueue(6, 30);
+
+window.__btResetPreviewLoaders = function() {
+  previewSessionToken++;
+  if (previewObserver) { previewObserver.disconnect(); previewObserver = null; }
+  pdfPreviewQueue.clear();
+  imgPreviewQueue.clear();
+};
+
+async function loadPdfDocumentSmart(url, token) {
+  if (!window.pdfjsLib) return { ok: false, reason: 'PDF viewer unavailable' };
+  if (token !== undefined && token !== previewSessionToken) return { ok: false, cancelled: true };
+
+  // 1. Direct load first (uses browser cache/cookies if CORS is allowed)
   try {
-    const pdf  = await pdfjsLib.getDocument({ url, withCredentials: false }).promise;
-    const page = await pdf.getPage(1);
+    const pdf = await pdfjsLib.getDocument({ url, withCredentials: false }).promise;
+    return { ok: true, pdf };
+  } catch (directErr) {
+    // Continue to proxy fallback unless host already returned a bot/WAF HTML challenge
+  }
+
+  if (token !== undefined && token !== previewSessionToken) return { ok: false, cancelled: true };
+
+  let host = '';
+  try { host = new URL(url).hostname.toLowerCase(); } catch (_) {}
+  if (host && proxyBlockedHosts.has(host)) {
+    return { ok: false, wafBlocked: true, reason: 'Host has bot/rate protection — open directly in a tab' };
+  }
+
+  // 2. Fallback via /api/proxy (for CORS-restricted PDFs without WAF block)
+  try {
+    const resp = await fetch('/api/proxy?url=' + encodeURIComponent(url));
+    if (!resp.ok) {
+      if (resp.status === 403 || resp.status === 429) {
+        if (host) proxyBlockedHosts.add(host);
+        return { ok: false, wafBlocked: true, reason: `HTTP ${resp.status} — site restricted automated preview` };
+      }
+      return { ok: false, reason: `HTTP ${resp.status}` };
+    }
+    const ct = (resp.headers.get('content-type') || '').toLowerCase();
+    if (ct.includes('text/html') || ct.includes('application/json')) {
+      if (host) proxyBlockedHosts.add(host);
+      return { ok: false, wafBlocked: true, reason: 'Site returned verification/HTML page instead of PDF' };
+    }
+    const buf = await resp.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    const sig = String.fromCharCode(bytes[0] || 0, bytes[1] || 0, bytes[2] || 0, bytes[3] || 0, bytes[4] || 0);
+    if (!sig.startsWith('%PDF')) {
+      if (host) proxyBlockedHosts.add(host);
+      return { ok: false, wafBlocked: true, reason: 'Site returned non-PDF / bot-protection response' };
+    }
+    const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+    return { ok: true, pdf };
+  } catch (proxyErr) {
+    return { ok: false, reason: proxyErr.message || 'Preview failed' };
+  }
+}
+
+async function renderPdfCanvas(url, canvas, scale, token) {
+  const res = await loadPdfDocumentSmart(url, token);
+  if (!res.ok || !res.pdf) return res;
+  try {
+    const page = await res.pdf.getPage(1);
     const vp   = page.getViewport({ scale });
     canvas.width  = vp.width;
     canvas.height = vp.height;
     await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-    return { ok: true, numPages: pdf.numPages };
+    return { ok: true, numPages: res.pdf.numPages };
   } catch (e) {
     return { ok: false, err: e.message };
   }
 }
 
-function createPreviewItem(index, url, type) {
+function createPreviewItem(index, url, type, sessionToken) {
   const isImg = (type === 'image');
   const fname = getFilename(url);
 
@@ -2142,42 +2239,56 @@ function createPreviewItem(index, url, type) {
   checkOvl.innerHTML = '<i class="fas fa-circle-check"></i>';
   thumb.appendChild(checkOvl);
 
-  if (isImg) {
-    const img = document.createElement('img');
-    // Normal flow (no position:absolute) so original-size mode works correctly
-    // opacity:0 hides it visually; browser still loads it eagerly
-    img.style.cssText = 'opacity:0; transition:opacity 0.35s ease; width:100%; height:100%; object-fit:cover; display:block;';
-    img.alt = fname;
-    img.onload  = () => { loading.style.display = 'none'; img.style.opacity = '1'; };
-    img.onerror = () => {
-      loading.style.display = 'none';
-      img.style.display = 'none';
-      const err = document.createElement('div');
-      err.className = 'pv-error';
-      err.innerHTML = `<i class="fas fa-triangle-exclamation"></i><span>Could not load</span>`;
-      thumb.appendChild(err);
-    };
-    img.src = url;
-    thumb.appendChild(img);
-  } else {
-    // PDF — try PDF.js canvas
-    const canvas = document.createElement('canvas');
-    canvas.style.cssText = 'opacity:0; transition:opacity 0.35s ease; width:100%; display:block;';
-    thumb.appendChild(canvas);
+  let mediaStarted = false;
+  function startLoadMedia() {
+    if (mediaStarted || sessionToken !== previewSessionToken) return;
+    mediaStarted = true;
 
-    renderPdfCanvas(url, canvas, 0.6).then(res => {
-      loading.style.display = 'none';
-      if (res.ok) {
-        canvas.style.opacity = '1';
-      } else {
-        canvas.style.display = 'none';
-        const ph = document.createElement('div');
-        ph.className = 'pv-pdf-placeholder';
-        ph.innerHTML = `<i class="fas fa-file-pdf"></i><span>PDF Preview</span>`;
-        thumb.appendChild(ph);
-      }
-    });
+    if (isImg) {
+      const img = document.createElement('img');
+      const isOrig = origSizeToggle && origSizeToggle.checked;
+      img.style.cssText = isOrig
+        ? 'opacity:0; transition:opacity 0.35s ease; width:100%; height:auto; object-fit:unset; display:block;'
+        : 'opacity:0; transition:opacity 0.35s ease; width:100%; height:100%; object-fit:cover; display:block;';
+      img.alt = fname;
+      thumb.appendChild(img);
+
+      imgPreviewQueue.enqueue(() => new Promise((resolve) => {
+        if (sessionToken !== previewSessionToken) return resolve();
+        img.onload = () => { loading.style.display = 'none'; img.style.opacity = '1'; resolve(); };
+        img.onerror = () => {
+          loading.style.display = 'none';
+          img.style.display = 'none';
+          const err = document.createElement('div');
+          err.className = 'pv-error';
+          err.innerHTML = `<i class="fas fa-triangle-exclamation"></i><span>Could not load</span>`;
+          thumb.appendChild(err);
+          resolve();
+        };
+        img.src = url;
+      }), sessionToken);
+    } else {
+      const canvas = document.createElement('canvas');
+      canvas.style.cssText = 'opacity:0; transition:opacity 0.35s ease; width:100%; display:block;';
+      thumb.appendChild(canvas);
+
+      pdfPreviewQueue.enqueue(async () => {
+        const res = await renderPdfCanvas(url, canvas, 0.6, sessionToken);
+        if (res.cancelled || sessionToken !== previewSessionToken) return;
+        loading.style.display = 'none';
+        if (res.ok) {
+          canvas.style.opacity = '1';
+        } else {
+          canvas.style.display = 'none';
+          const ph = document.createElement('div');
+          ph.className = 'pv-pdf-placeholder';
+          ph.innerHTML = `<i class="fas fa-file-pdf"></i><span>${res.wafBlocked ? 'Open in Tab ↗' : 'PDF Preview'}</span>`;
+          thumb.appendChild(ph);
+        }
+      }, sessionToken);
+    }
   }
+  item.__startLoadMedia = startLoadMedia;
 
   item.appendChild(thumb);
 
@@ -2218,40 +2329,70 @@ function createPreviewItem(index, url, type) {
 }
 
 loadPreviewBtn.addEventListener('click', async () => {
-  const links = [...new Set(getLinks(bulkTA.value))];
+  const rawLinks = getLinks(bulkTA.value);
+  const links = [...new Set(rawLinks)];
   if (!links.length) { showToast('Please paste at least one valid link', 'error'); return; }
+  const dupCount = rawLinks.length - links.length;
+
+  if (typeof window.__btResetPreviewLoaders === 'function') window.__btResetPreviewLoaders();
+  const myToken = previewSessionToken;
 
   previewItems = links.map((url, i) => ({ url, type: isPdf(url) ? 'pdf' : 'image', index: i }));
   previewGrid.innerHTML = '';
   applyViewClass();
   previewSection.style.display = 'block';
   previewLoadBar.style.width = '0%';
-  previewTitleText.textContent = `Preview — ${links.length} items`;
-  previewMeta.textContent = '';
+  previewTitleText.textContent = `Preview — ${links.length} unique items`;
+  previewMeta.textContent = dupCount > 0 ? `${dupCount} duplicate links skipped · Lazy loading as you scroll` : 'Lazy loading as you scroll';
 
   loadPreviewBtn.disabled = true;
-  loadPreviewBtn.innerHTML = '<span class="spinner"></span> Loading...';
+  loadPreviewBtn.innerHTML = '<span class="spinner"></span> Preparing...';
 
-  // Render all items
+  // Only load thumbnails that are visible/near viewport so 1,000+ links don't burst WAF/bot protection
+  if ('IntersectionObserver' in window) {
+    previewObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          const el = entry.target;
+          previewObserver.unobserve(el);
+          if (typeof el.__startLoadMedia === 'function') el.__startLoadMedia();
+        }
+      }
+    }, { rootMargin: '300px 0px' });
+  }
+
   let done = 0;
   const total = links.length;
 
   for (let i = 0; i < total; i++) {
+    if (myToken !== previewSessionToken) return;
     const { url, type } = previewItems[i];
-    const el = createPreviewItem(i, url, type);
+    const el = createPreviewItem(i, url, type, myToken);
     previewGrid.appendChild(el);
     previewItems[i].el = el;
+
+    if (previewObserver) {
+      previewObserver.observe(el);
+    } else if (i < 40) {
+      el.__startLoadMedia();
+    }
+
     done++;
-    previewLoadBar.style.width = Math.round((done/total)*100) + '%';
-    // Yield to browser paint every 10 items
-    if (i % 10 === 9) await new Promise(r => setTimeout(r, 0));
+    if (i % 25 === 24 || i === total - 1) {
+      previewLoadBar.style.width = Math.round((done / total) * 100) + '%';
+      await new Promise(r => setTimeout(r, 0));
+    }
   }
 
   previewLoadBar.style.width = '100%';
-  previewMeta.textContent = `${total} items loaded`;
   loadPreviewBtn.disabled = false;
   loadPreviewBtn.innerHTML = '<i class="fas fa-refresh"></i> Reload';
-  showToast(`${total} items loaded in preview`, 'success');
+  showToast(
+    dupCount > 0
+      ? `${total} unique items ready (${dupCount} duplicates skipped) — lazy-loading thumbnails safely`
+      : `${total} items ready — lazy-loading thumbnails safely`,
+    'success'
+  );
 
   // Scroll to preview
   previewSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2323,37 +2464,66 @@ async function renderLightbox() {
     };
     img.src = item.url;
   } else {
-    // PDF — use iframe (browser's built-in PDF viewer, no CORS issue)
-    try {
-      const iframe = document.createElement('iframe');
-      iframe.src   = item.url;
-      iframe.title = getFilename(item.url);
-      lbMedia.innerHTML = '';
-      lbMedia.appendChild(iframe);
-    } catch(e) {
-      // fallback: try PDF.js canvas for multiple pages
-      lbMedia.innerHTML = '<div class="lb-pdf-loading"><i class="fas fa-spinner fa-spin"></i><br>Rendering PDF...</div>';
-      if (window.pdfjsLib) {
-        try {
-          const pdf = await pdfjsLib.getDocument({ url: item.url, withCredentials: false }).promise;
-          lbMedia.innerHTML = '';
-          const pages = Math.min(pdf.numPages, 5);
-          for (let p = 1; p <= pages; p++) {
-            const page  = await pdf.getPage(p);
-            const vp    = page.getViewport({ scale: 1.5 });
-            const c     = document.createElement('canvas');
-            c.width  = vp.width; c.height = vp.height;
-            await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-            lbMedia.appendChild(c);
-          }
-        } catch {
-          lbMedia.innerHTML = `<div style="color:rgba(255,255,255,0.5); text-align:center; padding:3rem;">
-            <i class="fas fa-file-pdf" style="font-size:3rem; display:block; margin-bottom:1rem; opacity:0.4;"></i>
-            PDF preview unavailable due to CORS.<br>
-            <a href="${escAttr(item.url)}" target="_blank" style="color:#818cf8; text-decoration:underline; font-size:0.85rem; margin-top:0.75rem; display:inline-block;">Open PDF directly ↗</a>
-          </div>`;
+    // PDF — render cleanly via PDF.js (avoids third-party cookie WAF blocks inside cross-origin iframe)
+    lbMedia.innerHTML = '<div class="lb-pdf-loading"><i class="fas fa-spinner fa-spin"></i><br>Rendering PDF preview...</div>';
+    const openIdx = lbCurrent;
+    const res = await loadPdfDocumentSmart(item.url);
+    if (openIdx !== lbCurrent || !lightbox.classList.contains('open')) return;
+
+    if (res.ok && res.pdf) {
+      try {
+        const container = document.createElement('div');
+        container.style.cssText = 'display:flex; flex-direction:column; align-items:center; gap:0.75rem; width:100%; max-height:100%; overflow-y:auto; padding:0.75rem;';
+        const pages = Math.min(res.pdf.numPages, 5);
+        for (let p = 1; p <= pages; p++) {
+          if (openIdx !== lbCurrent || !lightbox.classList.contains('open')) return;
+          const page = await res.pdf.getPage(p);
+          const vp   = page.getViewport({ scale: 1.4 });
+          const c    = document.createElement('canvas');
+          c.style.cssText = 'max-width:100%; height:auto; border-radius:6px; box-shadow:0 4px 18px rgba(0,0,0,0.45); background:#fff;';
+          c.width = vp.width;
+          c.height = vp.height;
+          await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+          container.appendChild(c);
         }
-      }
+        if (res.pdf.numPages > 5) {
+          const note = document.createElement('div');
+          note.style.cssText = 'font-size:0.78rem; color:rgba(255,255,255,0.6); padding:0.5rem;';
+          note.textContent = `Showing first 5 of ${res.pdf.numPages} pages — click Open ↗ for full PDF`;
+          container.appendChild(note);
+        }
+        lbMedia.innerHTML = '';
+        lbMedia.appendChild(container);
+        return;
+      } catch (_) {}
+    }
+
+    // Fallback when remote server blocks embedded/automated access (e.g., Imperva / CORS)
+    const msg = res.wafBlocked
+      ? 'This website blocks embedded/automated PDF viewers ("Pardon Our Interruption" / Bot Protection).'
+      : 'Embedded PDF preview unavailable on this server.';
+    lbMedia.innerHTML = `<div style="color:rgba(255,255,255,0.75); text-align:center; padding:2.5rem 1.5rem; max-width:520px;">
+      <i class="fas fa-shield-halved" style="font-size:2.8rem; display:block; margin-bottom:0.9rem; color:#fbbf24; opacity:0.9;"></i>
+      <div style="font-weight:700; font-size:0.95rem; margin-bottom:0.45rem;">${escHtml(msg)}</div>
+      <div style="font-size:0.78rem; color:rgba(255,255,255,0.5); margin-bottom:1.15rem;">Open the PDF directly in a browser tab (cookies &amp; browser verification work normally there).</div>
+      <div style="display:flex; gap:0.65rem; justify-content:center; flex-wrap:wrap;">
+        <a href="${escAttr(item.url)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="text-decoration:none;">
+          <i class="fas fa-arrow-up-right-from-square"></i> Open PDF in New Tab
+        </a>
+        <button type="button" class="btn btn-ghost btn-sm" id="lbTryIframeBtn" style="color:#cbd5e1; border-color:rgba(255,255,255,0.2);">
+          Try Browser Frame Anyway
+        </button>
+      </div>
+    </div>`;
+    const tryFrameBtn = document.getElementById('lbTryIframeBtn');
+    if (tryFrameBtn) {
+      tryFrameBtn.addEventListener('click', () => {
+        const iframe = document.createElement('iframe');
+        iframe.src = item.url;
+        iframe.title = getFilename(item.url);
+        lbMedia.innerHTML = '';
+        lbMedia.appendChild(iframe);
+      });
     }
   }
 }
