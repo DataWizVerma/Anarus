@@ -2282,7 +2282,19 @@ function createPreviewItem(index, url, type, sessionToken) {
           canvas.style.display = 'none';
           const ph = document.createElement('div');
           ph.className = 'pv-pdf-placeholder';
-          ph.innerHTML = `<i class="fas fa-file-pdf"></i><span>${res.wafBlocked ? 'Open in Tab ↗' : 'PDF Preview'}</span>`;
+          if (res.wafBlocked) {
+            ph.innerHTML = `<i class="fas fa-file-pdf"></i><span class="pv-direct-link" style="text-decoration:underline;cursor:pointer;">Open in Tab ↗</span>`;
+            const directSpan = ph.querySelector('.pv-direct-link');
+            if (directSpan) {
+              directSpan.addEventListener('click', (ev) => {
+                if (selectMode) return;
+                ev.stopPropagation();
+                window.open(url, '_blank', 'noopener');
+              });
+            }
+          } else {
+            ph.innerHTML = `<i class="fas fa-file-pdf"></i><span>PDF Preview</span>`;
+          }
           thumb.appendChild(ph);
         }
       }, sessionToken);
@@ -2510,7 +2522,7 @@ async function renderLightbox() {
         <a href="${escAttr(item.url)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="text-decoration:none;">
           <i class="fas fa-arrow-up-right-from-square"></i> Open PDF in New Tab
         </a>
-        <button type="button" class="btn btn-ghost btn-sm" id="lbTryIframeBtn" style="color:#cbd5e1; border-color:rgba(255,255,255,0.2);">
+        <button type="button" class="btn btn-sm" id="lbTryIframeBtn" style="background:rgba(255,255,255,0.1); color:#f1f5f9; border:1px solid rgba(255,255,255,0.25);">
           Try Browser Frame Anyway
         </button>
       </div>
